@@ -1,0 +1,23 @@
+# FlySky Reservations - Python Dependencies
+# Flight Booking and Reservation Management System
+
+# Core GUI Framework
+tkinter==8.6  # Built-in with Python, but specified for documentation
+
+# Database (SQLite is built-in with Python)
+# No additional database dependencies required
+
+# Optional: For enhanced functionality (uncomment if needed)
+# pillow==10.0.1  # For image handling if icons are added
+# reportlab==4.0.4  # For PDF generation of booking confirmations
+# python-dateutil==2.8.2  # For advanced date parsing and validation
+
+# Development Dependencies (uncomment for development)
+# pytest==7.4.2  # For unit testing
+# black==23.7.0  # For code formatting
+# flake8==6.0.0  # For code linting
+
+# System Requirements:
+# Python 3.7 or higher
+# tkinter (usually included with Python)
+# sqlite3 (built-in with Python)
