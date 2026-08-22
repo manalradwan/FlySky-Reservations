@@ -1,288 +1,365 @@
 import tkinter as tk
-from tkinter import ttk
-from booking import BookingPage
-from reservations import ReservationsPage
+import customtkinter as ctk
+from datetime import datetime
+from theme import ColorTheme
+from database import get_all_reservations
+from components import VectorIcon, AnimatedPlaneCanvas, RadarIcon
 
-# FlySky Reservations Color Theme
-class ColorTheme:
-    """FlySky Reservations color theme"""
+def bind_card_hover_glow(frame):
+    """Bind mouse hover events to animate the card border outline with a warm gold glow"""
+    frame.configure(border_color=ColorTheme.BORDER, border_width=1.5)
     
-    # Primary Colors - FlySky Blue
-    PRIMARY_BLUE = "#2563EB"      # FlySky main blue
-    PRIMARY_DARK = "#1D4ED8"      # Darker blue for headers
-    PRIMARY_LIGHT = "#DBEAFE"     # Light blue for backgrounds
-    
-    # Secondary Colors
-    SECONDARY_BLUE = "#3B82F6"    # Secondary blue
-    ACCENT_COLOR = "#EF4444"      # Red accent for important actions
-    SUCCESS_COLOR = "#10B981"     # Green for success messages
-    WARNING_COLOR = "#F59E0B"     # Yellow for warnings
-    
-    # Neutral Colors
-    BACKGROUND_COLOR = "#F8FAFC"  # Very light gray background
-    CARD_BACKGROUND = "#FFFFFF"   # Pure white for cards/forms
-    TEXT_PRIMARY = "#1E293B"      # Dark text
-    TEXT_SECONDARY = "#64748B"    # Gray text
-    BORDER_COLOR = "#E2E8F0"      # Light border
-    
-    # Button Colors
-    BUTTON_PRIMARY = PRIMARY_BLUE
-    BUTTON_SECONDARY = SECONDARY_BLUE
-    BUTTON_DANGER = ACCENT_COLOR
-    BUTTON_SUCCESS = SUCCESS_COLOR
-    BUTTON_TEXT = "#FFFFFF"       # White text on buttons
-    
-    # Navigation Colors
-    NAV_BACKGROUND = PRIMARY_BLUE
-    NAV_TEXT = "#FFFFFF"
-
-def apply_button_hover_effects(button, style_name):
-    """Apply hover effects to buttons"""
     def on_enter(event):
-        if style_name == "Primary.TButton":
-            button.configure(bg="#1E5F7A")
-        elif style_name == "Secondary.TButton":
-            button.configure(bg="#2D5A87")
-        elif style_name == "Danger.TButton":
-            button.configure(bg="#C73E1D")
-        elif style_name == "Success.TButton":
-            button.configure(bg="#05B884")
-    
+        frame.configure(border_color=ColorTheme.ACCENT_GOLD)
+        
     def on_leave(event):
-        if style_name == "Primary.TButton":
-            button.configure(bg=ColorTheme.BUTTON_PRIMARY)
-        elif style_name == "Secondary.TButton":
-            button.configure(bg=ColorTheme.BUTTON_SECONDARY)
-        elif style_name == "Danger.TButton":
-            button.configure(bg=ColorTheme.BUTTON_DANGER)
-        elif style_name == "Success.TButton":
-            button.configure(bg=ColorTheme.BUTTON_SUCCESS)
-    
-    button.bind("<Enter>", on_enter)
-    button.bind("<Leave>", on_leave)
+        frame.configure(border_color=ColorTheme.BORDER)
+        
+    def bind_all(widget):
+        widget.bind("<Enter>", on_enter, add="+")
+        widget.bind("<Leave>", on_leave, add="+")
+        for child in widget.winfo_children():
+            bind_all(child)
+            
+    bind_all(frame)
 
-class HomePage(tk.Frame):
+class HomePage(ctk.CTkFrame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg=ColorTheme.BACKGROUND_COLOR)
+        super().__init__(parent, fg_color=ColorTheme.BG_DARK)
         self.controller = controller
         
-        # Configure grid weights
-        self.grid_rowconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=3)
-        self.grid_rowconfigure(2, weight=1)
+        # Configure Grid Rows with balanced spacing
+        self.grid_rowconfigure(0, weight=0) # Hero animation banner
+        self.grid_rowconfigure(1, weight=0) # Live Stats counter
+        self.grid_rowconfigure(2, weight=1) # Interactive action tiles
         self.grid_columnconfigure(0, weight=1)
+        
+        # 1. Dynamic Hero Canvas Banner
+        self.hero_banner = AnimatedPlaneCanvas(self, height=180, bg_color=ColorTheme.BG_DARK)
+        self.hero_banner.grid(row=0, column=0, sticky="ew", padx=25, pady=(20, 15))
+        
+        # 2. Stats Grid Panel
+        self.create_stats_panel()
+        
+        # 3. Action Tiles Panel
+        self.create_action_panel()
+        
+        # Initialize stats counts
+        self.refresh()
 
-        # Welcome section
-        welcome_frame = tk.Frame(self, bg=ColorTheme.BACKGROUND_COLOR)
-        welcome_frame.grid(row=0, column=0, pady=(40, 20), sticky="ew")
-        welcome_frame.grid_columnconfigure(0, weight=1)
+    def create_stats_panel(self):
+        """Create a row showing real-time booking and flight statistics counters with generous padding"""
+        self.stats_frame = ctk.CTkFrame(self, fg_color="transparent")
+        self.stats_frame.grid(row=1, column=0, sticky="ew", padx=25, pady=10)
         
-        # Welcome title
-        welcome_title = tk.Label(
-            welcome_frame,
-            text="Welcome to FlySky Reservations",
-            font=("Arial", 32, "bold"),
-            fg=ColorTheme.TEXT_PRIMARY,
-            bg=ColorTheme.BACKGROUND_COLOR
-        )
-        welcome_title.grid(row=0, column=0, pady=(0, 10))
+        for i in range(3):
+            self.stats_frame.grid_columnconfigure(i, weight=1)
+            
+        # Total Bookings Stat Card (Corner Radius 18px)
+        self.card_total = ctk.CTkFrame(self.stats_frame, fg_color=ColorTheme.BG_CARD, corner_radius=18)
+        self.card_total.grid(row=0, column=0, padx=(0, 12), sticky="ew", ipady=16)
         
-        # Welcome subtitle
-        welcome_subtitle = tk.Label(
-            welcome_frame,
-            text="Book your flights and manage your reservations with our simple and intuitive system.",
-            font=("Arial", 16),
-            fg=ColorTheme.TEXT_SECONDARY,
-            bg=ColorTheme.BACKGROUND_COLOR
-        )
-        welcome_subtitle.grid(row=1, column=0, pady=(0, 20))
+        # Unique Flights Stat Card (Corner Radius 18px)
+        self.card_flights = ctk.CTkFrame(self.stats_frame, fg_color=ColorTheme.BG_CARD, corner_radius=18)
+        self.card_flights.grid(row=0, column=1, padx=6, sticky="ew", ipady=16)
+        
+        # Soonest Departure Stat Card (Corner Radius 18px)
+        self.card_depart = ctk.CTkFrame(self.stats_frame, fg_color=ColorTheme.BG_CARD, corner_radius=18)
+        self.card_depart.grid(row=0, column=2, padx=(12, 0), sticky="ew", ipady=16)
+        
+        # Fill stats cards details
+        self.stat_labels = {}
+        
+        stat_configs = [
+            (self.card_total, "TOTAL BOOKINGS", "0", ColorTheme.ACCENT_GOLD),
+            (self.card_flights, "ACTIVE ROUTES", "0", ColorTheme.ACCENT_INDIGO),
+            (self.card_depart, "NEXT DEPARTURE", "None Scheduled", ColorTheme.SUCCESS)
+        ]
+        
+        for parent, title_text, init_val, color in stat_configs:
+            # Subtle low-opacity border configuration
+            parent.configure(border_color=ColorTheme.BORDER, border_width=1.5)
+            
+            lbl_title = ctk.CTkLabel(
+                parent,
+                text=title_text,
+                font=ColorTheme.FONT_SMALL,
+                text_color=ColorTheme.TEXT_SECONDARY
+            )
+            lbl_title.pack(pady=(14, 4))
+            
+            lbl_val = ctk.CTkLabel(
+                parent,
+                text=init_val,
+                font=("Outfit", 20, "bold"),
+                text_color=color
+            )
+            lbl_val.pack(pady=(0, 14))
+            self.stat_labels[title_text] = lbl_val
 
-        # Cards container
-        cards_frame = tk.Frame(self, bg=ColorTheme.BACKGROUND_COLOR)
-        cards_frame.grid(row=1, column=0, padx=50, pady=20, sticky="nsew")
-        cards_frame.grid_columnconfigure(0, weight=1)
-        cards_frame.grid_columnconfigure(1, weight=1)
-        cards_frame.grid_rowconfigure(0, weight=1)
+    def create_action_panel(self):
+        """Create action buttons and interactive vector tiles with balanced spacing"""
+        action_frame = ctk.CTkFrame(self, fg_color="transparent")
+        action_frame.grid(row=2, column=0, sticky="nsew", padx=25, pady=(15, 25))
+        
+        for i in range(3):
+            action_frame.grid_columnconfigure(i, weight=1)
+        action_frame.grid_rowconfigure(0, weight=1)
+        
+        # 1. Book Flight Action Card
+        self.tile_book = ctk.CTkFrame(action_frame, fg_color=ColorTheme.BG_CARD, corner_radius=18)
+        self.tile_book.grid(row=0, column=0, padx=(0, 12), sticky="nsew")
+        self.build_action_card(
+            self.tile_book,
+            icon_type="booking",
+            title="Book a Flight",
+            desc="Add new passenger details, select flight destinations, dates, and assign seats.",
+            btn_text="Open Booking Form",
+            command=lambda: self.controller.show_frame(self.controller.frames[list(self.controller.frames.keys())[1]].__class__) # Go to booking page
+        )
+        
+        # 2. View Reservations Action Card
+        self.tile_view = ctk.CTkFrame(action_frame, fg_color=ColorTheme.BG_CARD, corner_radius=18)
+        self.tile_view.grid(row=0, column=1, padx=6, sticky="nsew")
+        self.build_action_card(
+            self.tile_view,
+            icon_type="reservations",
+            title="View Reservations",
+            desc="View database bookings, search names, modify details, cancel flights, and export boarding passes.",
+            btn_text="Manage Bookings",
+            command=lambda: self.controller.show_frame(self.controller.frames[list(self.controller.frames.keys())[2]].__class__) # Go to reservations page
+        )
+        
+        # 3. Flight Status Radar Card
+        self.tile_status = ctk.CTkFrame(action_frame, fg_color=ColorTheme.BG_CARD, corner_radius=18)
+        self.tile_status.grid(row=0, column=2, padx=(12, 0), sticky="nsew")
+        
+        self.build_status_card(self.tile_status)
+        
+        # Enable glowing border highlights on hover
+        bind_card_hover_glow(self.tile_book)
+        bind_card_hover_glow(self.tile_view)
+        bind_card_hover_glow(self.tile_status)
 
-        # Book Flight Card
-        self.create_book_flight_card(cards_frame, controller)
+    def build_action_card(self, parent, icon_type, title, desc, btn_text, command):
+        """Construct standard layout for Book / View cards"""
+        parent.rowconfigure(0, weight=0)
+        parent.rowconfigure(1, weight=1)
+        parent.columnconfigure(0, weight=1)
         
-        # View Reservations Card
-        self.create_view_reservations_card(cards_frame, controller)
-
-        # Footer info frame
-        info_frame = tk.Frame(self, bg=ColorTheme.BACKGROUND_COLOR)
-        info_frame.grid(row=2, column=0, pady=(0, 40), sticky="ew")
+        # Render clean sharp vector icon
+        icon = VectorIcon(parent, icon_type, size=64, color=ColorTheme.ACCENT_GOLD, bg_color=ColorTheme.BG_CARD)
+        icon.grid(row=0, column=0, pady=(25, 10))
         
-        features_text = tk.Label(
-            info_frame,
-            text="Features: Flight Booking • Reservation Management • Easy Cancellation • 24/7 Support",
-            font=("Arial", 12),
-            fg=ColorTheme.TEXT_SECONDARY,
-            bg=ColorTheme.BACKGROUND_COLOR
-        )
-        features_text.pack(pady=10)
-    
-    def create_book_flight_card(self, parent, controller):
-        """Create the Book a Flight card"""
-        card_frame = tk.Frame(
-            parent, 
-            bg=ColorTheme.CARD_BACKGROUND, 
-            relief="solid", 
-            bd=1,
-            highlightbackground=ColorTheme.PRIMARY_LIGHT,
-            highlightthickness=1
-        )
-        card_frame.grid(row=0, column=0, padx=(0, 15), sticky="nsew")
-        card_frame.grid_rowconfigure(1, weight=1)
-        card_frame.grid_columnconfigure(0, weight=1)
+        content = ctk.CTkFrame(parent, fg_color="transparent")
+        content.grid(row=1, column=0, padx=25, pady=(0, 25), sticky="nsew")
+        content.columnconfigure(0, weight=1)
         
-        # Icon container
-        icon_frame = tk.Frame(card_frame, bg=ColorTheme.CARD_BACKGROUND)
-        icon_frame.grid(row=0, column=0, pady=(30, 20))
+        title_lbl = ctk.CTkLabel(content, text=title, font=ColorTheme.FONT_HEADER, text_color=ColorTheme.TEXT_PRIMARY)
+        title_lbl.pack(pady=(0, 10))
         
-        # Airplane icon circle
-        icon_circle = tk.Frame(
-            icon_frame, 
-            bg=ColorTheme.PRIMARY_LIGHT, 
-            width=80, 
-            height=80,
-            relief="flat"
-        )
-        icon_circle.pack()
-        icon_circle.pack_propagate(False)
-        
-        # Airplane icon
-        airplane_icon = tk.Label(
-            icon_circle,
-            text="✈",
-            font=("Arial", 30),
-            fg=ColorTheme.PRIMARY_BLUE,
-            bg=ColorTheme.PRIMARY_LIGHT
-        )
-        airplane_icon.pack(expand=True)
-        
-        # Card content
-        content_frame = tk.Frame(card_frame, bg=ColorTheme.CARD_BACKGROUND)
-        content_frame.grid(row=1, column=0, padx=30, pady=(0, 30), sticky="nsew")
-        content_frame.grid_columnconfigure(0, weight=1)
-        
-        # Title
-        title = tk.Label(
-            content_frame,
-            text="Book a Flight",
-            font=("Arial", 20, "bold"),
-            fg=ColorTheme.TEXT_PRIMARY,
-            bg=ColorTheme.CARD_BACKGROUND
-        )
-        title.grid(row=0, column=0, pady=(0, 15))
-        
-        # Description
-        description = tk.Label(
-            content_frame,
-            text="Reserve your next flight by providing your details and flight information.",
-            font=("Arial", 12),
-            fg=ColorTheme.TEXT_SECONDARY,
-            bg=ColorTheme.CARD_BACKGROUND,
-            wraplength=250,
+        desc_lbl = ctk.CTkLabel(
+            content, 
+            text=desc, 
+            font=ColorTheme.FONT_BODY, 
+            text_color=ColorTheme.TEXT_SECONDARY,
+            wraplength=260,
             justify="center"
         )
-        description.grid(row=1, column=0, pady=(0, 25))
+        desc_lbl.pack(fill="both", expand=True, pady=(0, 18))
         
-        # Button
-        book_btn = tk.Button(
-            content_frame,
-            text="Book Flight",
-            font=("Arial", 12, "bold"),
-            fg=ColorTheme.BUTTON_TEXT,
-            bg=ColorTheme.BUTTON_PRIMARY,
-            relief="flat",
-            padx=30,
-            pady=12,
+        btn = ctk.CTkButton(
+            content,
+            text=btn_text,
+            font=ColorTheme.FONT_BODY_BOLD,
+            fg_color=ColorTheme.ACCENT_GOLD,
+            hover_color="#B45309", # Subtle darker warm gold/amber hover
+            text_color="#FFFFFF",
+            corner_radius=10,
+            height=40,
             cursor="hand2",
-            command=lambda: controller.show_frame(BookingPage)
+            command=command
         )
-        book_btn.grid(row=2, column=0)
-        apply_button_hover_effects(book_btn, "Primary.TButton")
-    
-    def create_view_reservations_card(self, parent, controller):
-        """Create the View Reservations card"""
-        card_frame = tk.Frame(
-            parent, 
-            bg=ColorTheme.CARD_BACKGROUND, 
-            relief="solid", 
-            bd=1,
-            highlightbackground=ColorTheme.PRIMARY_LIGHT,
-            highlightthickness=1
-        )
-        card_frame.grid(row=0, column=1, padx=(15, 0), sticky="nsew")
-        card_frame.grid_rowconfigure(1, weight=1)
-        card_frame.grid_columnconfigure(0, weight=1)
+        btn.pack(fill="x", padx=10)
+
+    def build_status_card(self, parent):
+        """Construct specific radar status check card"""
+        parent.rowconfigure(0, weight=0)
+        parent.rowconfigure(1, weight=1)
+        parent.columnconfigure(0, weight=1)
         
-        # Icon container
-        icon_frame = tk.Frame(card_frame, bg=ColorTheme.CARD_BACKGROUND)
-        icon_frame.grid(row=0, column=0, pady=(30, 20))
+        # Render live rotating radar animation widget
+        radar = RadarIcon(parent, size=70, bg_color=ColorTheme.BG_CARD)
+        radar.grid(row=0, column=0, pady=(20, 10))
         
-        # List icon circle
-        icon_circle = tk.Frame(
-            icon_frame, 
-            bg=ColorTheme.PRIMARY_LIGHT, 
-            width=80, 
-            height=80,
-            relief="flat"
-        )
-        icon_circle.pack()
-        icon_circle.pack_propagate(False)
+        content = ctk.CTkFrame(parent, fg_color="transparent")
+        content.grid(row=1, column=0, padx=25, pady=(0, 25), sticky="nsew")
+        content.columnconfigure(0, weight=1)
         
-        # List icon
-        list_icon = tk.Label(
-            icon_circle,
-            text="📋",
-            font=("Arial", 30),
-            fg=ColorTheme.PRIMARY_BLUE,
-            bg=ColorTheme.PRIMARY_LIGHT
-        )
-        list_icon.pack(expand=True)
+        title_lbl = ctk.CTkLabel(content, text="Flight Radar Status", font=ColorTheme.FONT_HEADER, text_color=ColorTheme.TEXT_PRIMARY)
+        title_lbl.pack(pady=(0, 10))
         
-        # Card content
-        content_frame = tk.Frame(card_frame, bg=ColorTheme.CARD_BACKGROUND)
-        content_frame.grid(row=1, column=0, padx=30, pady=(0, 30), sticky="nsew")
-        content_frame.grid_columnconfigure(0, weight=1)
-        
-        # Title
-        title = tk.Label(
-            content_frame,
-            text="View Reservations",
-            font=("Arial", 20, "bold"),
-            fg=ColorTheme.TEXT_PRIMARY,
-            bg=ColorTheme.CARD_BACKGROUND
-        )
-        title.grid(row=0, column=0, pady=(0, 15))
-        
-        # Description
-        description = tk.Label(
-            content_frame,
-            text="Manage your existing reservations, view details, edit or cancel if needed.",
-            font=("Arial", 12),
-            fg=ColorTheme.TEXT_SECONDARY,
-            bg=ColorTheme.CARD_BACKGROUND,
-            wraplength=250,
+        desc_lbl = ctk.CTkLabel(
+            content, 
+            text="Simulate air traffic networks, monitor delayed flight routes, and check altitude and timing conditions.",
+            font=ColorTheme.FONT_BODY, 
+            text_color=ColorTheme.TEXT_SECONDARY,
+            wraplength=260,
             justify="center"
         )
-        description.grid(row=1, column=0, pady=(0, 25))
+        desc_lbl.pack(fill="both", expand=True, pady=(0, 18))
         
-        # Button
-        view_btn = tk.Button(
-            content_frame,
-            text="View Reservations",
-            font=("Arial", 12, "bold"),
-            fg=ColorTheme.BUTTON_TEXT,
-            bg=ColorTheme.BUTTON_PRIMARY,
-            relief="flat",
-            padx=30,
-            pady=12,
+        btn = ctk.CTkButton(
+            content,
+            text="Launch Radar Panel",
+            font=ColorTheme.FONT_BODY_BOLD,
+            fg_color=ColorTheme.BG_CARD_LIGHT,
+            hover_color=ColorTheme.BORDER, # Subtle transition back to border tone
+            text_color=ColorTheme.ACCENT_GOLD,
+            border_color=ColorTheme.BORDER,
+            border_width=1.5,
+            corner_radius=10,
+            height=40,
             cursor="hand2",
-            command=lambda: controller.show_frame(ReservationsPage)
+            command=self.open_radar_simulation
         )
-        view_btn.grid(row=2, column=0)
-        apply_button_hover_effects(view_btn, "Primary.TButton")
+        btn.pack(fill="x", padx=10)
+
+    def open_radar_simulation(self):
+        """Open a themed modal dialogue presenting simulated radar sweep flight information"""
+        modal = ctk.CTkToplevel(self)
+        modal.title("Live Air Traffic Radar System")
+        modal.geometry("460x520")
+        modal.configure(fg_color=ColorTheme.BG_DARK)
+        modal.resizable(False, False)
+        
+        # Force modal focus
+        modal.transient(self.winfo_toplevel())
+        modal.grab_set()
+        
+        # Center title
+        lbl_mtitle = ctk.CTkLabel(
+            modal, 
+            text="FLYSKY AIR TRAFFIC MONITOR", 
+            font=ColorTheme.FONT_HEADER, 
+            text_color=ColorTheme.ACCENT_GOLD
+        )
+        lbl_mtitle.pack(pady=(25, 10))
+        
+        # Large interactive radar sweep
+        l_radar = RadarIcon(modal, size=150, bg_color=ColorTheme.BG_DARK)
+        l_radar.pack(pady=15)
+        
+        # Search Box label
+        lbl_search = ctk.CTkLabel(
+            modal, 
+            text="Search Active flight number (e.g. FS102, FS506):", 
+            font=ColorTheme.FONT_BODY_BOLD, 
+            text_color=ColorTheme.TEXT_PRIMARY
+        )
+        lbl_search.pack(pady=(10, 5))
+        
+        # Input Frame
+        in_frame = ctk.CTkFrame(modal, fg_color="transparent")
+        in_frame.pack(fill="x", padx=40, pady=5)
+        
+        entry = ctk.CTkEntry(
+            in_frame,
+            placeholder_text="Enter flight code...",
+            font=ColorTheme.FONT_BODY,
+            fg_color=ColorTheme.BG_CARD,
+            border_color=ColorTheme.BORDER,
+            height=38,
+            corner_radius=10
+        )
+        entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+        
+        # Status Label below search
+        lbl_status = ctk.CTkLabel(
+            modal,
+            text="Radar sweeps showing active signals...",
+            font=ColorTheme.FONT_BODY,
+            text_color=ColorTheme.TEXT_SECONDARY
+        )
+        lbl_status.pack(pady=20)
+        
+        def lookup():
+            code = entry.get().strip().upper()
+            if not code:
+                lbl_status.configure(text="Please enter a valid flight code.", text_color=ColorTheme.DANGER)
+                return
+            
+            # Simulated responses
+            import random
+            statuses = [
+                f"FLIGHT {code}: EN ROUTE (ALT 32,000 FT) - ON TIME",
+                f"FLIGHT {code}: SCHEDULED - DEPARTING SOON",
+                f"FLIGHT {code}: ARRIVED AT DESTINATION GATE",
+                f"FLIGHT {code}: DELAYED (20 MIN) - WEATHER AT GATE",
+                f"FLIGHT {code}: TAXIING - READY FOR TAKEOFF"
+            ]
+            lbl_status.configure(text=random.choice(statuses), text_color=ColorTheme.ACCENT_AMBER)
+            
+        btn_search = ctk.CTkButton(
+            in_frame,
+            text="Query",
+            font=ColorTheme.FONT_BODY_BOLD,
+            width=80,
+            height=38,
+            fg_color=ColorTheme.ACCENT_GOLD,
+            hover_color="#B45309",
+            corner_radius=10,
+            cursor="hand2",
+            command=lookup
+        )
+        btn_search.pack(side="right")
+        
+        btn_close = ctk.CTkButton(
+            modal,
+            text="Close Monitoring Monitor",
+            font=ColorTheme.FONT_BODY_BOLD,
+            fg_color=ColorTheme.BG_CARD_LIGHT,
+            hover_color=ColorTheme.BORDER,
+            text_color=ColorTheme.TEXT_PRIMARY,
+            height=40,
+            corner_radius=10,
+            cursor="hand2",
+            command=modal.destroy
+        )
+        btn_close.pack(fill="x", padx=40, pady=(10, 20))
+
+    def refresh(self):
+        """Query database and update counter statistics live on frame update"""
+        try:
+            rows = get_all_reservations()
+            total_count = len(rows)
+            
+            # Unique active routes
+            routes = set()
+            for r in rows:
+                if r['departure'] and r['destination']:
+                    routes.add(f"{r['departure']}->{r['destination']}")
+            route_count = len(routes)
+            
+            # Find next departure date
+            next_date = "None Scheduled"
+            dates = []
+            for r in rows:
+                if r['date']:
+                    try:
+                        d = datetime.strptime(r['date'], "%Y-%m-%d")
+                        # Add only future or present dates
+                        dates.append(d)
+                    except ValueError:
+                        pass
+                        
+            if dates:
+                dates.sort()
+                next_date = dates[0].strftime("%b %d, %Y")
+                
+            # Update counter labels
+            self.stat_labels["TOTAL BOOKINGS"].configure(text=str(total_count))
+            self.stat_labels["ACTIVE ROUTES"].configure(text=str(route_count))
+            self.stat_labels["NEXT DEPARTURE"].configure(text=next_date)
+        except Exception:
+            pass

@@ -2,7 +2,7 @@
 # Flight Booking and Reservation Management System
 
 # Core GUI Framework
-tkinter==8.6  # Built-in with Python, but specified for documentation
+#tkinter==8.6  # Built-in with Python, but specified for documentation
 
 # Database (SQLite is built-in with Python)
 # No additional database dependencies required

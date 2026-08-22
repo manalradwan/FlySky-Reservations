@@ -1,195 +1,252 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+import customtkinter as ctk
 from database import get_reservation, update_reservation
 from datetime import datetime
-
-# FlySky Reservations Color Theme
-class ColorTheme:
-    """FlySky Reservations color theme"""
-    
-    # Primary Colors - FlySky Blue
-    PRIMARY_BLUE = "#2563EB"      # FlySky main blue
-    PRIMARY_DARK = "#1D4ED8"      # Darker blue for headers
-    PRIMARY_LIGHT = "#DBEAFE"     # Light blue for backgrounds
-    
-    # Secondary Colors
-    SECONDARY_BLUE = "#3B82F6"    # Secondary blue
-    ACCENT_COLOR = "#EF4444"      # Red accent for important actions
-    SUCCESS_COLOR = "#10B981"     # Green for success messages
-    WARNING_COLOR = "#F59E0B"     # Yellow for warnings
-    
-    # Neutral Colors
-    BACKGROUND_COLOR = "#F8FAFC"  # Very light gray background
-    CARD_BACKGROUND = "#FFFFFF"   # Pure white for cards/forms
-    TEXT_PRIMARY = "#1E293B"      # Dark text
-    TEXT_SECONDARY = "#64748B"    # Gray text
-    BORDER_COLOR = "#E2E8F0"      # Light border
-    
-    # Button Colors
-    BUTTON_PRIMARY = PRIMARY_BLUE
-    BUTTON_SECONDARY = SECONDARY_BLUE
-    BUTTON_DANGER = ACCENT_COLOR
-    BUTTON_SUCCESS = SUCCESS_COLOR
-    BUTTON_TEXT = "#FFFFFF"       # White text on buttons
-    
-    # Navigation Colors
-    NAV_BACKGROUND = PRIMARY_BLUE
-    NAV_TEXT = "#FFFFFF"
-
-def apply_button_hover_effects(button, style_name):
-    """Apply hover effects to buttons"""
-    def on_enter(event):
-        if style_name == "Primary.TButton":
-            button.configure(bg="#1E5F7A")
-        elif style_name == "Secondary.TButton":
-            button.configure(bg="#2D5A87")
-        elif style_name == "Danger.TButton":
-            button.configure(bg="#C73E1D")
-        elif style_name == "Success.TButton":
-            button.configure(bg="#05B884")
-    
-    def on_leave(event):
-        if style_name == "Primary.TButton":
-            button.configure(bg=ColorTheme.BUTTON_PRIMARY)
-        elif style_name == "Secondary.TButton":
-            button.configure(bg=ColorTheme.BUTTON_SECONDARY)
-        elif style_name == "Danger.TButton":
-            button.configure(bg=ColorTheme.BUTTON_DANGER)
-        elif style_name == "Success.TButton":
-            button.configure(bg=ColorTheme.BUTTON_SUCCESS)
-    
-    button.bind("<Enter>", on_enter)
-    button.bind("<Leave>", on_leave)
+from theme import ColorTheme
+from components import VectorIcon, ToastNotification
 
 def validate_date(date_text):
     """Accepts YYYY-MM-DD (basic validation). Returns True if valid or empty."""
     if not date_text:
-        return True
+        return False
     try:
         datetime.strptime(date_text, "%Y-%m-%d")
         return True
     except ValueError:
         return False
 
-
-class EditPage(tk.Frame):
+class EditPage(ctk.CTkFrame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg=ColorTheme.BACKGROUND_COLOR)
+        super().__init__(parent, fg_color=ColorTheme.BG_DARK)
         self.controller = controller
+        self.current_id = None
         
-        # Configure grid
-        self.grid_rowconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=3)
-        self.grid_rowconfigure(2, weight=1)
+        # Configure layout grids
+        self.grid_rowconfigure(0, weight=0) # Header
+        self.grid_rowconfigure(1, weight=1) # Form card
+        self.grid_rowconfigure(2, weight=0) # Action buttons
         self.grid_columnconfigure(0, weight=1)
-
-        # Header frame
-        header_frame = tk.Frame(self, bg=ColorTheme.PRIMARY_LIGHT, relief="solid", bd=1)
-        header_frame.grid(row=0, column=0, padx=20, pady=10, sticky="ew")
         
-        header = tk.Label(
-            header_frame, 
-            text="Edit Your Booking", 
-            font=("Arial", 18, "bold"),
-            fg=ColorTheme.PRIMARY_DARK,
-            bg=ColorTheme.PRIMARY_LIGHT
+        # Page Title Banner
+        self.header_frame = ctk.CTkFrame(
+            self, 
+            fg_color=ColorTheme.BG_CARD, 
+            height=60, 
+            corner_radius=18,
+            border_color=ColorTheme.BORDER,
+            border_width=1
         )
-        header.pack(pady=15)
+        self.header_frame.grid(row=0, column=0, padx=25, pady=(20, 10), sticky="ew")
+        self.header_frame.grid_propagate(False)
+        self.header_frame.columnconfigure(0, weight=1)
+        self.header_frame.rowconfigure(0, weight=1)
+        
+        self.header_lbl = ctk.CTkLabel(
+            self.header_frame, 
+            text="EDIT RESERVATION DETAILS", 
+            font=ColorTheme.FONT_SUBHEADER,
+            text_color=ColorTheme.ACCENT_CYAN
+        )
+        self.header_lbl.grid(row=0, column=0)
 
-        # Form frame
-        form_frame = tk.Frame(self, bg=ColorTheme.CARD_BACKGROUND, relief="solid", bd=1)
-        form_frame.grid(row=1, column=0, padx=20, pady=10, sticky="nsew")
-        form_frame.grid_rowconfigure(0, weight=1)
+        # Form card container
+        form_frame = ctk.CTkFrame(
+            self, 
+            fg_color=ColorTheme.BG_CARD, 
+            corner_radius=18,
+            border_color=ColorTheme.BORDER,
+            border_width=1
+        )
+        form_frame.grid(row=1, column=0, padx=25, pady=10, sticky="nsew")
         form_frame.grid_columnconfigure(0, weight=1)
-        form_frame.grid_columnconfigure(1, weight=2)
+        form_frame.grid_rowconfigure(0, weight=1)
 
-        # Form container for centering
-        form_container = tk.Frame(form_frame, bg=ColorTheme.CARD_BACKGROUND)
-        form_container.grid(row=0, column=0, columnspan=2, padx=40, pady=30, sticky="nsew")
+        # Form content centering grid
+        form_container = ctk.CTkFrame(form_frame, fg_color="transparent")
+        form_container.grid(row=0, column=0, padx=50, pady=30, sticky="nsew")
         form_container.grid_columnconfigure(1, weight=1)
+        form_container.grid_columnconfigure(2, weight=0) # Space for checkmark icons
 
-        # Form fields
-        labels = ["Full Name:", "Flight Number:", "Departure City:", "Destination City:", "Travel Date (YYYY-MM-DD):", "Seat Number:"]
-        self.vars = [tk.StringVar() for _ in labels]
+        # Define input fields configs
+        self.labels_txt = [
+            "Full Passenger Name:", 
+            "Flight Number:", 
+            "Departure City:", 
+            "Destination City:", 
+            "Travel Date (YYYY-MM-DD):", 
+            "Seat Assignment:"
+        ]
+        
+        self.vars = [tk.StringVar() for _ in self.labels_txt]
+        self.entries = []
+        self.indicators = [] # Validation checkmark widgets
 
-        for i, txt in enumerate(labels):
+        for i, text in enumerate(self.labels_txt):
+            form_container.grid_rowconfigure(i, weight=1)
+            
             # Label
-            label = tk.Label(
+            lbl = ctk.CTkLabel(
                 form_container, 
-                text=txt, 
-                font=("Arial", 11, "bold"),
-                fg=ColorTheme.TEXT_PRIMARY,
-                bg=ColorTheme.CARD_BACKGROUND,
+                text=text, 
+                font=ColorTheme.FONT_BODY_BOLD,
+                text_color=ColorTheme.TEXT_SECONDARY,
                 anchor="e"
             )
-            label.grid(row=i, column=0, sticky="e", padx=(0, 15), pady=8)
+            lbl.grid(row=i, column=0, sticky="e", padx=(0, 18), pady=10)
             
-            # Entry
-            entry = tk.Entry(
-                form_container, 
+            # Entry box
+            entry = ctk.CTkEntry(
+                form_container,
                 textvariable=self.vars[i],
-                font=("Arial", 11),
-                bg=ColorTheme.CARD_BACKGROUND,
-                fg=ColorTheme.TEXT_PRIMARY,
-                relief="solid",
-                bd=1,
-                insertbackground=ColorTheme.TEXT_PRIMARY
+                font=ColorTheme.FONT_BODY,
+                fg_color=ColorTheme.BG_DARK,
+                border_color=ColorTheme.BORDER,
+                text_color=ColorTheme.TEXT_PRIMARY,
+                height=38,
+                corner_radius=10
             )
-            entry.grid(row=i, column=1, sticky="ew", pady=8, ipady=8)
+            entry.grid(row=i, column=1, sticky="ew", pady=10)
+            self.entries.append(entry)
+            
+            # Validation status indicator frame
+            ind_frame = ctk.CTkFrame(form_container, width=32, height=32, fg_color="transparent")
+            ind_frame.grid(row=i, column=2, padx=(10, 0), pady=10)
+            ind_frame.pack_propagate(False)
+            self.indicators.append(ind_frame)
 
-        # Button frame
-        button_frame = tk.Frame(self, bg=ColorTheme.BACKGROUND_COLOR)
-        button_frame.grid(row=2, column=0, pady=20)
+            # Bind key release to real-time inputs formatter & validator
+            if i == 4: # Date field
+                entry.bind("<KeyRelease>", lambda e, idx=i: self.handle_date_entry(e, idx))
+            else:
+                entry.bind("<KeyRelease>", lambda e, idx=i: self.validate_text_field(e, idx))
+
+        # Bottom Page Buttons bar
+        button_frame = ctk.CTkFrame(self, fg_color="transparent")
+        button_frame.grid(row=2, column=0, padx=25, pady=(10, 25), sticky="ew")
+        button_frame.columnconfigure(0, weight=1)
+        button_frame.columnconfigure(1, weight=1)
         
-        btn_update = tk.Button(
+        # Confirm Submit Button
+        self.btn_submit = ctk.CTkButton(
             button_frame,
-            text="Update Booking",
-            font=("Arial", 12, "bold"),
-            fg=ColorTheme.BUTTON_TEXT,
-            bg=ColorTheme.BUTTON_SUCCESS,
-            relief="flat",
-            padx=25,
-            pady=12,
+            text="Update Booking Details",
+            font=ColorTheme.FONT_BODY_BOLD,
+            fg_color=ColorTheme.SUCCESS,
+            hover_color="#059669", # darker green
+            text_color="#FFFFFF",
+            corner_radius=12,
+            height=45,
             cursor="hand2",
             command=self.update_res
         )
-        btn_update.grid(row=0, column=0, padx=10)
-        apply_button_hover_effects(btn_update, "Success.TButton")
+        self.btn_submit.grid(row=0, column=0, padx=(0, 10), sticky="ew")
 
-        btn_back = tk.Button(
+        # Back to reservations list button
+        self.btn_back = ctk.CTkButton(
             button_frame,
-            text="Back to Reservations",
-            font=("Arial", 12, "bold"),
-            fg=ColorTheme.BUTTON_TEXT,
-            bg=ColorTheme.BUTTON_SECONDARY,
-            relief="flat",
-            padx=25,
-            pady=12,
+            text="Cancel and Return",
+            font=ColorTheme.FONT_BODY_BOLD,
+            fg_color=ColorTheme.BG_CARD,
+            hover_color=ColorTheme.BG_CARD_LIGHT,
+            text_color=ColorTheme.TEXT_PRIMARY,
+            border_color=ColorTheme.BORDER,
+            border_width=1.5,
+            corner_radius=12,
+            height=45,
             cursor="hand2",
-            command=lambda: controller.show_frame(list(controller.frames.keys())[0])
+            command=self.return_to_reservations
         )
-        btn_back.grid(row=0, column=1, padx=10)
-        apply_button_hover_effects(btn_back, "Secondary.TButton")
-
-        self.current_id = None
+        self.btn_back.grid(row=0, column=1, padx=(10, 0), sticky="ew")
 
     def load_reservation(self, res_id):
+        """Fetch booking details from SQLite database and populate fields"""
         row = get_reservation(res_id)
         if not row:
-            messagebox.showerror("Error", "Booking record not found")
+            self.controller.show_toast("Failed to locate booking record!", "error")
             return
+            
         self.current_id = res_id
+        
+        # Set values
         self.vars[0].set(row['name'])
         self.vars[1].set(row['flight_number'])
         self.vars[2].set(row['departure'])
         self.vars[3].set(row['destination'])
         self.vars[4].set(row['date'])
         self.vars[5].set(row['seat_number'])
+        
+        # Refresh header label
+        self.header_lbl.configure(text=f"EDIT RESERVATION #{res_id}")
+        
+        # Trigger validation checkmarks for all fields upon loading
+        for i in range(len(self.vars)):
+            val = self.vars[i].get().strip()
+            if i == 4:
+                self.set_field_indicator(i, validate_date(val))
+            else:
+                self.set_field_indicator(i, len(val) > 0)
+
+    def validate_text_field(self, event, idx):
+        """Validate non-empty strings in real-time and draw green/red indicators"""
+        val = self.vars[idx].get().strip()
+        self.set_field_indicator(idx, len(val) > 0)
+
+    def handle_date_entry(self, event, idx):
+        """Perform auto-masking inputs on dates (YYYY-MM-DD) and validate formatting"""
+        if event.keysym in ("Backspace", "Delete", "Left", "Right", "Shift_L", "Shift_R", "Control_L", "Control_R"):
+            val = self.vars[idx].get().strip()
+            self.set_field_indicator(idx, validate_date(val))
+            return
+            
+        entry = event.widget
+        val = entry.get()
+        
+        # Extract digits
+        digits = "".join([c for c in val if c.isdigit()])[:8]
+        
+        # Apply formatting mask
+        formatted = ""
+        if len(digits) > 0:
+            formatted += digits[:4]
+        if len(digits) > 4:
+            formatted += "-" + digits[4:6]
+        if len(digits) > 6:
+            formatted += "-" + digits[6:8]
+            
+        if val != formatted:
+            entry.delete(0, "end")
+            entry.insert(0, formatted)
+            
+        self.set_field_indicator(idx, validate_date(formatted))
+
+    def set_field_indicator(self, idx, is_valid):
+        """Update inline indicators checkmarks and paint focus border highlights"""
+        # Clear previous indicator drawings
+        for child in self.indicators[idx].winfo_children():
+            child.destroy()
+            
+        entry = self.entries[idx]
+        val = self.vars[idx].get().strip()
+        
+        if not val:
+            entry.configure(border_color=ColorTheme.BORDER)
+            return
+            
+        if is_valid:
+            entry.configure(border_color=ColorTheme.SUCCESS)
+            icon = VectorIcon(self.indicators[idx], "checkmark", size=24, bg_color=ColorTheme.BG_CARD)
+            icon.pack()
+        else:
+            entry.configure(border_color=ColorTheme.DANGER)
+            icon = VectorIcon(self.indicators[idx], "crossmark", size=24, bg_color=ColorTheme.BG_CARD)
+            icon.pack()
 
     def update_res(self):
+        """Commit modified changes to database and raise confirmations"""
         if not self.current_id:
-            messagebox.showerror("Error", "No booking loaded for editing")
+            self.controller.show_toast("No active reservation loaded to edit!", "error")
             return
+            
         name = self.vars[0].get().strip()
         flight_no = self.vars[1].get().strip()
         departure = self.vars[2].get().strip()
@@ -197,20 +254,49 @@ class EditPage(tk.Frame):
         date = self.vars[4].get().strip()
         seat = self.vars[5].get().strip()
 
+        # Submit validation checks
         if not name:
-            messagebox.showwarning("Validation Error", "Full name cannot be empty")
+            self.controller.show_toast("Passenger name cannot be empty!", "error")
+            return
+        if not flight_no:
+            self.controller.show_toast("Flight number cannot be empty!", "error")
+            return
+        if not departure:
+            self.controller.show_toast("Departure city cannot be empty!", "error")
+            return
+        if not destination:
+            self.controller.show_toast("Destination city cannot be empty!", "error")
             return
         if not validate_date(date):
-            messagebox.showwarning("Validation Error", "Please enter date in YYYY-MM-DD format or leave empty")
+            self.controller.show_toast("Please enter a valid Travel Date (YYYY-MM-DD)!", "error")
+            return
+        if not seat:
+            self.controller.show_toast("Seat assignment cannot be empty!", "error")
             return
 
         try:
             update_reservation(self.current_id, name, flight_no, departure, destination, date, seat)
-            messagebox.showinfo("Booking Updated", "Your booking has been updated successfully!")
-            # Return to reservations page and refresh the table
+            self.controller.show_toast("Reservation Updated Successfully!", "success")
+            
+            # Refresh Reservations page list & stats on homepage
             for cls in self.controller.frames:
                 if cls.__name__ == "ReservationsPage":
                     self.controller.frames[cls].refresh()
-                    self.controller.show_frame(cls)
+                elif cls.__name__ == "HomePage":
+                    self.controller.frames[cls].refresh()
+                    
+            # Return to Reservations tab
+            self.return_to_reservations()
         except Exception as e:
-            messagebox.showerror("Update Error", f"An error occurred while updating: {e}")
+            self.controller.show_toast(f"Database update failed: {e}", "error")
+
+    def return_to_reservations(self):
+        """Navigate back to the reservations list"""
+        # Reservations tab index is 2
+        for cls in self.controller.frames:
+            if cls.__name__ == "ReservationsPage":
+                self.controller.show_frame(cls)
+                break
+
+    def refresh(self):
+        pass
